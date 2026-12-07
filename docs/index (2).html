@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marktradar</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14171c;--mute:#5d6673;--line:#e3e6eb;--grid:#eceff3;--accent:#2a62d9;
+--good:#157a4a;--goodbg:#e4f4ec;--warn:#9a6200;--warnbg:#fdf0d6;--bad:#b3261e;--badbg:#fbe6e4;--neu:#4a5260;--neubg:#eceef2}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#181c22;--ink:#eceff3;--mute:#9aa4b2;--line:#2a2f37;--grid:#222730;--accent:#7ea6ff;
+--good:#5fd49a;--goodbg:#13281e;--warn:#f0b957;--warnbg:#2b2210;--bad:#ff8c84;--badbg:#2e1613;--neu:#b4bcc8;--neubg:#232831}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:12px 12px 60px}
+h1{font-size:20px;margin:6px 0 2px}h2{font-size:15px;margin:22px 0 8px}
+.sub{color:var(--mute);font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.good{background:var(--goodbg);color:var(--good)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}.neu{background:var(--neubg);color:var(--neu)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.num{font-variant-numeric:tabular-nums}
+.up{color:var(--good)}.down{color:var(--bad)}
+details.asset{padding:0}details.asset>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details.asset>summary::-webkit-details-marker{display:none}
+.rk{width:24px;height:24px;border-radius:50%;background:var(--neubg);display:grid;place-items:center;font-weight:700;font-size:13px}
+.nm{font-weight:700}.pr{font-weight:600}
+.body{padding:0 14px 14px;border-top:1px solid var(--line)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13.5px}.kv dt{color:var(--mute)}.kv dd{margin:0;text-align:right}
+ul.t{margin:6px 0;padding-left:18px;font-size:13.5px}
+.lab{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px}
+svg text{fill:var(--mute);font-size:10.5px}
+.news{border-top:1px solid var(--line);padding:9px 0}.news:first-child{border-top:0}
+.news a{color:var(--ink);text-decoration:none;font-weight:600}.news a:hover{text-decoration:underline}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 11px;font-size:13px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:12px}
+.scroll{overflow-x:auto}
+input[type=number]{width:90px;padding:5px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.disc{font-size:12px;color:var(--mute);margin-top:18px}
+button.lnk{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:0}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:4px 8px;border-radius:6px;font-size:12px;display:none;z-index:9}
+.bar{height:6px;border-radius:3px;background:var(--grid);overflow:hidden;min-width:60px}.bar>i{display:block;height:100%}
+</style>
+</head>
+<body>
+<main>
+<h1>Marktradar</h1>
+<div class="sub" id="upd">Laden…</div>
+
+<div class="card" id="stale" hidden></div>
+<div class="card" id="markt" hidden></div>
+<div class="card" id="port" hidden></div>
+
+<h2>Rangorde nu <span class="sub">(tik op een regel voor details)</span></h2>
+<div id="rank"></div>
+
+<h2>Werkt dit eigenlijk? (eigen track record)</h2>
+<div class="card" id="track"></div>
+
+<details class="card"><summary><b>Backtest: wat zouden de regels in het verleden hebben gedaan?</b></summary><div id="bt" style="margin-top:8px"></div></details>
+
+<h2>Aankomende events</h2>
+<div class="card" id="events"></div>
+
+<h2>Nieuws dat de koers kan raken</h2>
+<div class="chips" id="chips" role="group" aria-label="Filter nieuws"></div>
+<div class="card" id="news"></div>
+
+<details class="card"><summary><b>Wat deed de koers na eerder nieuws? (gemeten)</b></summary><div id="calib" style="margin-top:8px"></div></details>
+
+<h2>Memecoins</h2>
+<div class="card scroll"><div class="lab" style="margin-top:0">Grote, verhandelbare memecoins</div><div id="majors"></div></div>
+<div class="card scroll"><div class="lab" style="margin-top:0">Radar: nieuwe coins die stijgen</div><div id="memes"></div>
+<div class="sub" id="hid"></div></div>
+
+<h2>Meldingen</h2>
+<div class="card" id="log"></div>
+
+<details class="card"><summary><b>Databronnen en betrouwbaarheid</b></summary><div id="health" style="margin-top:8px"></div></details>
+
+<details class="card"><summary><b>Hoe lees je dit?</b></summary>
+<ul class="t">
+<li><b>Beeld</b> telt trend (koers t.o.v. 50- en 200-daags gemiddelde), momentum (RSI, 7 dagen) en AI-beoordeeld nieuws. Het is een regelsom, geen voorspelling.</li>
+<li><b>Risico</b> komt uit de dagelijkse schommeling, korte historie en events. Hoog risico = kleinere positie of overslaan.</li>
+<li><b>Ongeldig-niveau</b>: onder deze koers klopt het plaatje niet meer. Daar zou een trader uitstappen. <b>R:R</b> = potentiële winst gedeeld door risico tot dat niveau.</li>
+<li><b>Setup</b> voldoet alleen als alles tegelijk klopt: beeld, winst/risico, risico, events, zekerheid, marktklimaat en relatieve sterkte. Meestal is het antwoord "geen setup", en dat is bewust.</li>
+<li><b>Betrouwbaarheid</b> is laag bij weinig historie (ANT) of zonder nieuws. "Geen trade" is een geldige uitkomst.</li>
+<li>Posities, stops en doelen zijn rekenvoorbeelden, geen advies. Data kan 5 tot 20 minuten achterlopen: je loopt dus achter op breaking news.</li>
+</ul></details>
+
+<p class="disc">Geen financieel advies. Gratis databronnen kunnen fouten of vertraging hebben. Beleg alleen wat je kunt missen; memecoins kunnen naar nul gaan.</p>
+</main>
+<div class="tip" id="tip"></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const safe=u=>typeof u==="string"&&u.startsWith("https://")?u:null;
+let D=null,filter="ALL",openKeys=new Set();
+const LS={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const fmtP=p=>p==null?"–":p>=1000?p.toLocaleString("en-US",{maximumFractionDigits:0}):p>=1?p.toFixed(2):p>=0.01?p.toFixed(4):p.toPrecision(3);
+const pct=(x,d=1)=>x==null?"–":(x>0?"+":"")+x.toFixed(d)+"%";
+const money=x=>x==null?"–":x>=1e6?"$"+(x/1e6).toFixed(1)+"M":x>=1e3?"$"+(x/1e3).toFixed(0)+"k":"$"+x.toFixed(0);
+function ago(t){const s=Math.max(0,Date.now()/1000-t);if(s<3600)return Math.max(1,Math.round(s/60))+" min geleden";if(s<86400)return Math.round(s/3600)+" uur geleden";return Math.round(s/86400)+" d geleden"}
+function cls(c){return c>0?"up":c<0?"down":""}
+function labelPill(l){const m={"Sterk opwaarts":["good","▲"],"Licht opwaarts":["good","↗"],"Neutraal":["neu","→"],"Licht neerwaarts":["warn","↘"],"Neerwaarts":["bad","▼"],"Onvoldoende data":["neu","?"]}[l]||["neu","?"];
+ const p=el("span","pill "+m[0]);p.append(el("span",null,m[1]),el("span",null,l));return p}
+function riskPill(r,i){const p=el("span","pill "+(i<=0?"good":i==1?"warn":"bad"));p.append(el("span",null,i<=0?"●":i==1?"▲":"■"),el("span",null,"Risico "+r.toLowerCase()));return p}
+function setupPill(a){const ok=a.setup&&a.setup.ok;const p=el("span","pill "+(ok?"good":"neu"));p.append(el("span",null,ok?"✔":"✖"),el("span",null,ok?"Setup voldoet":"Geen setup"));return p}
+function confPill(c){const p=el("span","pill neu");p.textContent="Zekerheid "+c;return p}
+
+function spark(x){
+ const s=x.spark||[];const W=600,H=140,P={l:6,r:6,t:8,b:8};
+ const NS="http://www.w3.org/2000/svg";const svg=document.createElementNS(NS,"svg");svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.width="100%";svg.style.height="auto";
+ svg.setAttribute("role","img");svg.setAttribute("aria-label",`Koers laatste ${s.length} dagen: van ${fmtP(s[0])} naar ${fmtP(s[s.length-1])}`);
+ if(s.length<2){return el("div","sub","Nog te weinig koershistorie voor een grafiek.")}
+ const lv=x.lv||{};const vals=s.concat([lv.stop,lv.target,lv.support,lv.resistance].filter(v=>v!=null));
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.06||1;lo-=pad;hi+=pad;
+ const X=i=>P.l+i*(W-P.l-P.r)/(s.length-1),Y=v=>P.t+(hi-v)*(H-P.t-P.b)/(hi-lo);
+ const mk=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e};
+ for(let g=0;g<=3;g++){const y=P.t+g*(H-P.t-P.b)/3;svg.append(mk("line",{x1:P.l,x2:W-P.r,y1:y,y2:y,stroke:"var(--grid)","stroke-width":1}))}
+ const lines=[[lv.target,"var(--good)","doel"],[lv.stop,"var(--bad)","ongeldig"]];
+ lines.forEach(([v,c,t])=>{if(v==null)return;const y=Y(v);svg.append(mk("line",{x1:P.l,x2:W-P.r,y1:y,y2:y,stroke:c,"stroke-width":1.2,"stroke-dasharray":"5 4"}));
+  const tx=mk("text",{x:W-P.r-2,y:y-3,"text-anchor":"end"});tx.textContent=t+" "+fmtP(v);svg.append(tx)});
+ svg.append(mk("path",{d:s.map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join(""),fill:"none",stroke:"var(--accent)","stroke-width":2,"stroke-linejoin":"round"}));
+ svg.append(mk("circle",{cx:X(s.length-1),cy:Y(s[s.length-1]),r:4,fill:"var(--accent)",stroke:"var(--card)","stroke-width":2}));
+ const cross=mk("line",{y1:P.t,y2:H-P.b,stroke:"var(--mute)","stroke-width":1,visibility:"hidden"});svg.append(cross);
+ const hit=mk("rect",{x:0,y:0,width:W,height:H,fill:"transparent"});svg.append(hit);
+ const tip=$("tip");
+ const mv=e=>{const r=svg.getBoundingClientRect();const cx=(e.touches?e.touches[0].clientX:e.clientX);const i=Math.max(0,Math.min(s.length-1,Math.round((cx-r.left)/r.width*W/(W/(s.length-1))-P.l/(W/(s.length-1)))));
+  cross.setAttribute("x1",X(i));cross.setAttribute("x2",X(i));cross.setAttribute("visibility","visible");
+  tip.style.display="block";tip.textContent=`${s.length-1-i===0?"nu":(s.length-1-i)+" d terug"}: ${fmtP(s[i])}`;tip.style.left=Math.min(innerWidth-130,cx+10)+"px";tip.style.top=(e.touches?e.touches[0].clientY:e.clientY)-34+"px"};
+ const lv2=()=>{cross.setAttribute("visibility","hidden");tip.style.display="none"};
+ hit.addEventListener("mousemove",mv);hit.addEventListener("touchmove",mv,{passive:true});hit.addEventListener("mouseleave",lv2);hit.addEventListener("touchend",lv2);
+ return svg}
+
+function sizing(x){
+ const box=el("div");box.append(el("div","lab","Positiegrootte (rekenvoorbeeld)"));
+ const lv=x.lv||{};
+ if(lv.stop_pct==null||lv.stop_pct>=0){box.append(el("div","sub","Niet te berekenen: te weinig data voor een ongeldig-niveau."));return box}
+ const r=el("div","row");const cap=el("input");cap.type="number";cap.min="0";cap.value=LS.get("cap","1000");cap.setAttribute("aria-label","Kapitaal");
+ const rk=el("input");rk.type="number";rk.min="0.1";rk.max="10";rk.step="0.1";rk.value=LS.get("riskp","1");rk.setAttribute("aria-label","Risico percentage");
+ const out=el("div","sub");
+ const up=()=>{const c=+cap.value,p=+rk.value;LS.set("cap",cap.value);LS.set("riskp",rk.value);
+  const stop=Math.abs(lv.stop_pct)/100;const pos=c*(p/100)/stop;const capped=Math.min(pos,c);
+  out.textContent=`Met ${p}% risico en stop ${pct(lv.stop_pct)} is de positie ca. ${capped.toLocaleString("nl-NL",{maximumFractionDigits:0})} (${(capped/c*100||0).toFixed(0)}% van je kapitaal). Verlies bij stop: ca. ${(capped*stop).toLocaleString("nl-NL",{maximumFractionDigits:0})}. Memecoins: reken met totaal verlies.`};
+ r.append(el("span","sub","Kapitaal"),cap,el("span","sub","Risico %"),rk);cap.oninput=rk.oninput=up;up();box.append(r,out);return box}
+
+function position(a,key){
+ const box=el("div");box.append(el("div","lab","Mijn positie (alleen op dit apparaat opgeslagen)"));
+ const r=el("div","row");const mk=(ph,k)=>{const i=el("input");i.type="number";i.step="any";i.placeholder=ph;i.setAttribute("aria-label",ph);i.value=LS.get("pos_"+key+"_"+k,"");return i};
+ const en=mk("Instap","en"),st=mk("Stop","st"),tg=mk("Doel","tg"),sz=mk("Bedrag","sz");r.append(en,st,tg,sz);
+ const out=el("div","sub");
+ const up=()=>{["en","st","tg","sz"].forEach((k,i)=>LS.set("pos_"+key+"_"+k,[en,st,tg,sz][i].value));renderPort();
+  const e=+en.value,s=+st.value,t=+tg.value,p=a.price;
+  if(!e){out.textContent="Vul je instapkoers in om winst, verlies en afstand tot je stop te zien.";return}
+  const pl=(p/e-1)*100;let x=`Nu ${pl>=0?"+":""}${pl.toFixed(1)}% t.o.v. instap.`;
+  if(s&&s<e){const R=(p-e)/(e-s);x+=` Resultaat: ${R.toFixed(1)}R (1R = risico tot je stop).`;if(p<=s)x+=" ⚠ Je stop is geraakt of doorbroken.";else x+=` Afstand tot stop: ${((p/s-1)*100).toFixed(1)}%.`}
+  if(t&&p>=t)x+=" ✔ Doel bereikt: overweeg winst veilig te stellen.";out.textContent=x};
+ en.oninput=st.oninput=tg.oninput=sz.oninput=up;up();box.append(r,out);
+ box.append(el("div","sub","Bedrag = hoeveel je erin hebt zitten; daarmee berekent de portefeuillekaart bovenaan je totale risico. Wil je een melding op je telefoon bij stop of doel? Zet de posities in CFG[\"positions\"] in monitor.py."));return box}
+function assetBody(row){
+ const a=D.assets[row.src],b=el("div","body");
+ if(row.key==="MEME"){const n=el("div","sub","Getoond: "+a.name+" (beste grote memecoin nu). Alle memecoins staan verderop.");n.style.marginTop="8px";b.append(n)}
+ const s=a.score;
+ const top=el("div","row");top.style.marginTop="10px";top.append(confPill(s.conf));b.append(top);
+ const su=a.setup||{ok:false,fails:[]};
+ const sb=el("div","card");sb.style.margin="10px 0";
+ sb.append(el("b",null,su.ok?"✔ Setup voldoet aan de regels (beeld ≥ +2, winst/risico ≥ 2:1, risico max middel, geen event ≤ 2 d, genoeg zekerheid)":"✖ Geen setup: afwachten is hier de keuze"));
+ if(!su.ok&&su.fails.length){const u=el("ul","t");su.fails.forEach(f=>u.append(el("li",null,f)));sb.append(u)}
+ b.append(sb);
+ const r=a.research;
+ if(r){if(r.samenvatting)b.append(el("p",null,r.samenvatting))}
+ b.append(spark(a));
+ const g=el("div","grid2");
+ const c1=el("div");c1.append(el("div","lab","Waarom dit beeld"));const u=el("ul","t");(a.why||[]).forEach(w=>u.append(el("li",null,w)));c1.append(u);
+ const c2=el("div");c2.append(el("div","lab","Niveaus"));const kv=el("dl","kv");const L=a.lv||{};
+ [["Koers",fmtP(a.price)],["Steun (20d laag)",fmtP(L.support)],["Weerstand",fmtP(L.resistance)],["Ongeldig onder",L.stop?fmtP(L.stop)+" ("+pct(L.stop_pct)+")":"–"],
+  ["Doel",L.target?fmtP(L.target)+" ("+pct(L.target_pct)+")":"–"],["R:R",L.rr!=null?L.rr.toFixed(1)+" : 1":"–"],["RSI",a.ind.rsi!=null?a.ind.rsi.toFixed(0):"–"],["Schommeling/dag",a.ind.vol!=null?"±"+a.ind.vol.toFixed(1)+"%":"–"],["Gem. dagbeweging",a.ind.atr!=null?fmtP(a.ind.atr):"–"],["Rel. sterkte",a.ind.rs!=null?pct(a.ind.rs,0)+"-punt ("+a.ind.rs_d+"d)":"–"],["Volume gisteren",a.ind.volr!=null?Math.round(a.ind.volr*100)+"% van gem.":"–"],["Historie",a.ind.n+" dagen"]]
+  .forEach(([k,v])=>{kv.append(el("dt",null,k),el("dd","num",v))});c2.append(kv);
+ g.append(c1,c2);b.append(g);
+ if(r){
+  const g2=el("div","grid2");
+  const bu=el("div");bu.append(el("div","lab","Voor (bull)"));const ub=el("ul","t");(r.bull||[]).forEach(w=>ub.append(el("li",null,w)));bu.append(ub);
+  const be=el("div");be.append(el("div","lab","Tegen (bear)"));const ue=el("ul","t");(r.bear||[]).forEach(w=>ue.append(el("li",null,w)));be.append(ue);
+  g2.append(bu,be);b.append(g2);
+  if(r.ingeprijsd){b.append(el("div","lab","Al ingeprijsd?"));b.append(el("div",null,r.ingeprijsd+(r.ingeprijsd_toelichting?": "+r.ingeprijsd_toelichting:"")))}
+  if((r.katalysatoren||[]).length){b.append(el("div","lab","Katalysatoren"));const uk=el("ul","t");r.katalysatoren.forEach(k=>uk.append(el("li",null,(k.wat||"")+(k.wanneer?" ("+k.wanneer+")":""))));b.append(uk)}
+  if(r.verandert_mijn_beeld){b.append(el("div","lab","Wat verandert het beeld"));b.append(el("div",null,r.verandert_mijn_beeld))}
+ }else b.append(el("div","sub","AI-onderzoek nog niet beschikbaar (vereist GEMINI_API_KEY; wordt om de paar uur ververst)."));
+ if(a.events.length){b.append(el("div","lab","Events"));const ue=el("ul","t");a.events.forEach(e=>ue.append(el("li",null,`${e.tekst}: ${e.dagen===0?"vandaag":"over "+e.dagen+" d"}`)));b.append(ue)}
+ b.append(sizing(a));b.append(position(a,row.src));
+ return b}
+
+function renderRank(){
+ const box=$("rank");box.replaceChildren();
+ D.rank.forEach((row,i)=>{
+  const a=D.assets[row.src];if(!a)return;
+  const d=el("details","card asset");d.dataset.k=row.key;if(openKeys.has(row.key))d.open=true;
+  const sm=el("summary");sm.append(el("span","rk",String(i+1)));
+  const n=el("span","nm",row.key==="MEME"?"Memecoins · "+a.name:a.name);sm.append(n);
+  sm.append(el("span","sp"));
+  const pr=el("span","pr num","$"+fmtP(a.price));sm.append(pr);
+  const ch=el("span","num "+cls(a.ch24h),pct(a.ch24h));ch.title=a.ch24h_src||"";sm.append(ch);
+  sm.append(labelPill(a.score.label));sm.append(riskPill(a.score.risk,a.score.risk_i));sm.append(setupPill(a));
+  d.append(sm);
+  let built=false;
+  const build=()=>{if(!built){d.append(assetBody(row));built=true}};
+  d.addEventListener("toggle",()=>{if(d.open){openKeys.add(row.key);build()}else openKeys.delete(row.key)});
+  if(d.open)build();
+  box.append(d)})}
+
+function renderMarkt(){
+ const c=$("markt");c.replaceChildren();const m=D.market||{};const parts=[];
+ if(m.regime){const rg=m.regime;const p=el("span","pill "+(rg.label==="risk-on"?"good":rg.label==="risk-off"?"bad":"warn"));p.append(el("span",null,rg.label==="risk-on"?"▲":rg.label==="risk-off"?"▼":"◆"),el("span",null,"Marktklimaat: "+rg.label));
+  const r=el("div","row");r.append(p);c.append(r);const w=el("div","sub",rg.why.join(" · "));w.style.margin="4px 0 8px";c.append(w)}
+ if(m.fng!=null)parts.push(`Angst/hebzucht-index crypto: ${m.fng} (${m.fng_t})`);
+ if(m.btc_dom!=null)parts.push(`BTC-dominantie: ${m.btc_dom}%`);
+ if(D.markt){c.append(el("div",null,D.markt))}
+ if(D.correlatie){const p=el("div","sub",D.correlatie);p.style.marginTop="6px";c.append(p)}
+ if(parts.length){const p=el("div","sub",parts.join(" · "));p.style.marginTop="6px";c.append(p)}
+ c.hidden=!c.childNodes.length}
+
+function renderTrack(){
+ const c=$("track");c.replaceChildren();const t=D.track;
+ if(!t||!t.all||!t.all.n){c.append(el("div","sub","Het dashboard legt elke dag per asset zijn oordeel vast en meet na 3 dagen wat de koers deed. De eerste cijfers verschijnen na ongeveer 3 dagen. Pas na tientallen metingen zegt dit iets."));return}
+ const rows=[["Alle oordelen",t.all],["Opwaartse beelden (≥ +1)",t.bull],["Neerwaartse beelden (≤ −1)",t.bear],["Setup voldoet",t.setup]].map(([n,v])=>[n,String(v.n),v.up==null?"–":v.up+"%",v.avg==null?"–":pct(v.avg)]);
+ c.append(table(["Oordeel","Metingen","Koers hoger na 3 d","Gem. rendement 3 d"],rows));
+ const n=t.all.n;c.append(el("div","sub",`Sinds ${t.since}. Met ${n} metingen is dit nog ruis: een score is pas bruikbaar als opwaartse beelden duidelijk vaker stijgen dan neerwaartse (en de gemiddelden daar verschillend uitpakken). Bij neerwaartse beelden hoort een laag percentage "hoger".`));
+ if(n<30)c.lastChild.style.marginTop="6px"}
+function renderCalib(){
+ const c=$("calib");c.replaceChildren();const cal=D.calib||{};const keys=Object.keys(cal);
+ if(!keys.length){c.append(el("div","sub","Het dashboard meet vanaf nu na elk beoordeeld bericht (1 en 24 uur later) wat de koers deed. Eerste cijfers volgen na een paar dagen; pas na minstens 5 gevallen per klasse worden ze bij het nieuws getoond."));return}
+ const order={groot:0,middel:1,klein:2};
+ const rows=keys.sort((a,b)=>{const[x,y]=[a.split("|"),b.split("|")];return x[0].localeCompare(y[0])||order[x[1]]-order[y[1]]}).map(k=>{const[a,b]=k.split("|");const v=cal[k];return [a,"impact "+b,String(v.n),"±"+v.abs24.toFixed(1)+"%",v.hit==null?"–":v.hit+"%"]});
+ c.append(table(["Asset","Klasse","Aantal","Gem. beweging 24u","Richting klopte"],rows));
+ c.append(el("div","sub","Let op: de koers beweegt ook door andere dingen dan één bericht. Dit is een indicatie, geen bewijs, en onder ±10 gevallen vooral ruis."))}
+function renderPort(){
+ const c=$("port");if(!D){return}c.replaceChildren();
+ const cap=+LS.get("cap","1000")||0;const rows=[];let risk=0,pl=0,unknown=0,total=0;
+ Object.keys(D.assets).forEach(k=>{const e=+LS.get("pos_"+k+"_en","")||0,sz=+LS.get("pos_"+k+"_sz","")||0,stp=+LS.get("pos_"+k+"_st","")||0;if(!e||!sz)return;
+  const p=D.assets[k].price;const pnl=sz*(p/e-1);let r=null;if(stp&&stp<e)r=sz*(e-stp)/e;else unknown++;
+  if(r!=null)risk+=r;pl+=pnl;total+=sz;rows.push([D.assets[k].name,money2(sz),pct((p/e-1)*100),r==null?"geen stop":money2(r)])});
+ if(!rows.length){c.hidden=true;return}
+ c.hidden=false;c.append(el("b",null,"Mijn portefeuille"));
+ c.append(table(["Positie","Bedrag","Nu","Risico tot stop"],rows));
+ const heat=cap?risk/cap*100:null;const row=el("div","row");row.style.marginTop="8px";
+ const pill=el("span","pill "+(heat==null?"neu":heat>3?"bad":heat>2?"warn":"good"));pill.append(el("span",null,heat>3?"■":heat>2?"▲":"●"),el("span",null,"Totaal risico bij alle stops: "+money2(risk)+(heat!=null?` (${heat.toFixed(1)}% van je kapitaal)`:"")));
+ row.append(pill);c.append(row);
+ c.append(el("div","sub",`Open resultaat ${pl>=0?"+":""}${money2(pl)}. Totaal belegd ${money2(total)}${cap?` (${(total/cap*100).toFixed(0)}% van je kapitaal van ${money2(cap)})`:""}.`));
+ const n=el("div","sub","Bitcoin, aandelen en memecoins dalen vaak tegelijk: reken met het totaal, niet met elke positie los. Vuistregel van veel traders: totaal risico onder ongeveer 2 tot 3% van je kapitaal.");n.style.marginTop="4px";c.append(n);
+ if(unknown){const w=el("div","sub","⚠ "+unknown+" positie(s) zonder stop: daarvan is het risico onbekend (en dus mogelijk je hele inleg).");c.append(w)}}
+function money2(x){return "$"+Math.round(x).toLocaleString("en-US")}
+function renderStale(){
+ const c=$("stale");const age=(Date.now()/1000-D.updated)/60;
+ if(age>30){c.hidden=false;c.replaceChildren(el("b",null,"⚠ Data is "+Math.round(age)+" minuten oud."),el("div","sub","De automatische update loopt achter of staat stil. Vertrouw de koersen niet voor snelle beslissingen. Kijk bij Actions op GitHub of de workflow nog draait."))}else c.hidden=true}
+function renderHealth(){
+ const c=$("health");c.replaceChildren();const h=D.health||{};const keys=Object.keys(h);
+ if(!keys.length){c.append(el("div","sub","Nog geen gegevens."));return}
+ keys.sort().forEach(k=>{const v=h[k];const r=el("div","row");r.style.padding="3px 0";
+  const p=el("span","pill "+(v.ok===true?"good":v.ok===false?"bad":"neu"));p.append(el("span",null,v.ok===true?"✔":v.ok===false?"✖":"–"),el("span",null,v.ok===true?"werkt":v.ok===false?"fout":"uit"));
+  r.append(p,el("span",null,k));const sp=el("span","sub",v.ok===true?"laatst gelukt "+ago(v.t):(v.err||"")+(v.t?" · laatst gelukt "+ago(v.t):""));r.append(sp);c.append(r)});
+ c.append(el("div","sub","✖ of − bij een bron betekent dat een deel van het dashboard leeg of verouderd is. 'Uit' = sleutel niet ingesteld (zie secrets in GitHub)."))}
+function renderBt(){
+ const c=$("bt");c.replaceChildren();const b=D.backtest||{};const names={BTC:"Bitcoin",NVDA:"NVIDIA",MEME:"Memecoins (6 coins samen)"};
+ const ks=["BTC","NVDA","MEME"].filter(k=>b[k]);
+ if(!ks.length){c.append(el("div","sub","Nog niet berekend: dit gebeurt zodra de koershistorie binnen is (bij de eerste run met een geldige CoinGecko-/Twelve Data-sleutel, daarna elke 6 uur). Anthropic (ANT) heeft te weinig historie om te testen."));return}
+ const rows=[];const verd=[];
+ ks.forEach(k=>{const v=b[k];
+  rows.push([names[k]+" · alle dagen",String(v.basis.n),pct(v.basis.f3),v.basis.up+"%"]);
+  rows.push(["…beeld opwaarts (≥ +1)",String(v.opwaarts.n),pct(v.opwaarts.f3),v.opwaarts.up==null?"–":v.opwaarts.up+"%"]);
+  rows.push(["…beeld neerwaarts (≤ −1)",String(v.neerwaarts.n),pct(v.neerwaarts.f3),v.neerwaarts.up==null?"–":v.neerwaarts.up+"%"]);
+  const ed=(v.opwaarts.f3!=null&&v.basis.f3!=null)?v.opwaarts.f3-v.basis.f3:null;
+  verd.push(`${names[k]}: ${ed==null?"te weinig opwaartse dagen":ed>0.5?"opwaartse beelden deden gemiddeld "+ed.toFixed(1)+" procentpunt beter dan een gewone dag":ed<-0.5?"opwaartse beelden deden gemiddeld "+(-ed).toFixed(1)+" procentpunt slechter dan een gewone dag (geen voordeel)":"geen duidelijk verschil met een gewone dag"}${v.opwaarts_h1!=null&&v.opwaarts_h2!=null?` (eerste helft ${pct(v.opwaarts_h1)}, tweede helft ${pct(v.opwaarts_h2)})`:""}.`);
+  const su=v.setup;if(su&&su.n)verd.push(`${names[k]}, setups: ${su.n} gevallen, ${su.win}% winnend, gemiddeld ${su.exp_r>=0?"+":""}${su.exp_r.toFixed(2)}R per trade.`)});
+ c.append(table(["Groep","Dagen","Gem. na 3 d","Hoger na 3 d"],rows));
+ const u=el("ul","t");verd.forEach(t=>u.append(el("li",null,t)));c.append(u);
+ c.append(el("div","sub","Let op: dit toetst alleen trend en momentum (zonder nieuws) op ongeveer een jaar koersen en rekent met slotkoersen, zonder kosten en met overlappende periodes. Crypto-historie is één marktfase. De regels zijn op deze periode afgestemd. Behandel dit als een eerste controle, niet als bewijs. Een 'gemiddeld R' onder 0 of een setup met minder dan 30 gevallen zegt weinig."))}
+function renderEvents(){
+ const c=$("events");c.replaceChildren();
+ if(!D.events.length){c.append(el("div","sub","Geen events in de komende 3 weken. Voeg ze toe in CFG[\"events\"] in monitor.py."));return}
+ D.events.forEach(e=>{const r=el("div","row");r.append(el("b",null,e.dagen===0?"Vandaag":e.dagen===1?"Morgen":"Over "+e.dagen+" d"),el("span",null,e.tekst),el("span","sub",(e.assets||[]).join(", ")));c.append(r)})}
+
+function impSize(i){return i>=7?["groot","●●●"]:i>=5?["middel","●●○"]:["klein","●○○"]}
+function impPill(k,v){const c=v[1]==="positief"?"good":v[1]==="negatief"?"bad":"warn";const [w,dots]=impSize(v[0]);
+ const p=el("span","pill "+c);p.textContent=`${k} ${v[1]==="positief"?"▲ stijgt":v[1]==="negatief"?"▼ daalt":"◆ onzeker"} · impact ${w} ${dots}${v[2]?" · "+v[2]:""}`;
+ p.title=`Impact ${v[0]}/10`;return p}
+function expLines(n,filterKey){const out=[];
+ Object.entries(n.imp||{}).filter(([k])=>filterKey==="ALL"||k===filterKey).forEach(([k,v])=>{
+  const e=(n.exp||{})[k];
+  if(e)out.push(`${k}: vergelijkbaar nieuws bewoog gemiddeld ±${e.abs24.toFixed(1)}% in 24 uur${e.hit!=null?`, richting klopte ${e.hit}% van de keren`:""} (gemeten, ${e.n} gevallen)`);});
+ if(!out.length&&n.hist)out.push(`Eerder voorval: ${n.hist.tekst} (${pct(n.hist.pct,0)}). AI-schatting uit geheugen, niet gemeten`);
+ if(!out.length)out.push("Nog geen historie om de grootte van de beweging te schatten");
+ return out}
+function renderChips(){
+ const c=$("chips");c.replaceChildren();
+ [["ALL","Alles"],["BTC","Bitcoin"],["NVDA","NVIDIA"],["ANT","Anthropic"],["MEME","Memecoins"]].forEach(([k,t])=>{
+  const b=el("button","chip",t);b.setAttribute("aria-pressed",String(filter===k));b.onclick=()=>{filter=k;renderChips();renderNews()};c.append(b)})}
+function renderNews(){
+ const c=$("news");c.replaceChildren();
+ const list=(D.news||[]).filter(n=>filter==="ALL"?(n.ai?Object.keys(n.imp).length:true):(n.imp&&n.imp[filter]||(!n.ai&&(n.tags||[]).includes(filter))))
+  .sort((a,b)=>{const sa=a.ai?a.score:0,sb=b.ai?b.score:0;const fa=(Date.now()/1000-a.t)<21600,fb=(Date.now()/1000-b.t)<21600;return (fb-fa)||(sb-sa)||(b.t-a.t)}).slice(0,25);
+ if(!list.length){c.append(el("div","sub","Geen relevant nieuws in de laatste 24 uur."));return}
+ list.forEach(n=>{
+  const d=el("div","news");const u=safe(n.link);
+  const t=u?el("a",null,n.titel):el("b",null,n.titel);if(u){t.href=u;t.target="_blank";t.rel="noopener noreferrer"}
+  d.append(t);
+  const meta=el("div","sub",`${n.bron} · ${ago(n.t)}${n.ai?"":" · nog niet door AI beoordeeld"}`);d.append(meta);
+  if(n.ai){const ch=el("div","chips");Object.entries(n.imp).filter(([k])=>filter==="ALL"||k===filter).forEach(([k,v])=>ch.append(impPill(k,v)));d.append(ch);
+   if(n.reden)d.append(el("div",null,n.reden));
+   expLines(n,filter).forEach(t=>{const e=el("div","sub","Historie: "+t);d.append(e)})}
+  c.append(d)})}
+
+function table(cols,rows){
+ const t=el("table");const h=el("tr");cols.forEach(c=>h.append(el("th",null,c)));t.append(h);
+ rows.forEach(r=>{const tr=el("tr");r.forEach((v,i)=>{const td=el("td","num");if(v instanceof Node)td.append(v);else td.textContent=v;tr.append(td)});t.append(tr)});return t}
+function renderMemes(){
+ const m=$("majors");m.replaceChildren();
+ const rows=(D.majors||[]).map(k=>D.assets[k]).filter(Boolean).sort((a,b)=>(b.score.total??-99)-(a.score.total??-99)).map(a=>[a.name,"$"+fmtP(a.price),pct(a.ch24h),labelPill(a.score.label),a.score.risk]);
+ m.append(rows.length?table(["Coin","Koers","24u","Beeld","Risico"],rows):el("div","sub","Geen data."));
+ const r=$("memes");r.replaceChildren();
+ const rr=(D.memes||[]).map(x=>{const a=el("span");const u=safe(x.url);if(u){const l=el("a",null,x.sym);l.href=u;l.target="_blank";l.rel="noopener noreferrer";a.append(l)}else a.textContent=x.sym;
+  return [a,x.chain,pct(x.h1,0),money(x.liq),x.age_h!=null?(x.age_h<48?Math.round(x.age_h)+" u":Math.round(x.age_h/24)+" d"):"–",x.risk>=2?"hoog":"verhoogd"]});
+ r.append(rr.length?table(["Coin","Keten","1u","Liquiditeit","Leeftijd","Risico"],rr):el("div","sub","Niets bruikbaars gevonden."));
+ const f=(D.memes||[]).filter(x=>x.flags&&x.flags.length);
+ if(f.length){const u=el("ul","t");f.slice(0,5).forEach(x=>u.append(el("li",null,x.sym+": "+x.flags.join("; "))));r.append(u)}
+ $("hid").textContent=D.hidden_n?`${D.hidden_n} coins verborgen omdat ze waarschijnlijk niet te verhandelen of een scam zijn (liquiditeit onder $25k, honeypot-signalen, enz.).`:"";
+}
+function renderLog(){
+ const c=$("log");c.replaceChildren();
+ if(!D.log.length){c.append(el("div","sub","Nog geen meldingen verstuurd."));return}
+ D.log.slice(0,15).forEach(l=>{const d=el("div","news");d.append(el("b",null,l.title),el("div","sub",ago(l.t)),el("div",null,l.body));c.append(d)})}
+
+function render(){
+ $("upd").textContent="Bijgewerkt "+ago(D.updated)+" · ververst vanzelf · koersen kunnen 5-20 min achterlopen"+(D.research_t?" · AI-onderzoek "+ago(D.research_t):"");
+ renderStale();renderMarkt();renderPort();renderRank();renderTrack();renderBt();renderEvents();renderCalib();renderHealth();renderChips();renderNews();renderMemes();renderLog()}
+async function load(){
+ try{const r=await fetch("data.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;D=await r.json();
+  // niet hertekenen als gebruiker net iets uitklapt: alleen bij nieuwe data
+  render()}catch(e){$("upd").textContent="Nog geen data. Start de workflow in GitHub (Actions → monitor → Run workflow)."}}
+load();setInterval(load,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
+</script>
+</body>
+</html>
