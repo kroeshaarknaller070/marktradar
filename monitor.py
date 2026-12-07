@@ -21,25 +21,40 @@ CFG = {
     "max_llm_items": 15,
     "kw_prefilter": 3,            # alleen items met minstens deze sleutelwoordscore gaan naar het AI-model
     "rss": [
-        "https://news.google.com/rss/search?q=trump+crypto+OR+bitcoin+OR+tariffs+when:2h&hl=en-US&gl=US&ceid=US:en",
-        "https://news.google.com/rss/search?q=elon+musk+dogecoin+OR+crypto+OR+X+when:2h&hl=en-US&gl=US&ceid=US:en",
-        "https://news.google.com/rss/search?q=memecoin+OR+%22meme+coin%22+when:2h&hl=en-US&gl=US&ceid=US:en",
-        "https://news.google.com/rss/search?q=nvidia+OR+anthropic+stock+when:2h&hl=en-US&gl=US&ceid=US:en",
+        "https://news.google.com/rss/search?q=trump+crypto+OR+bitcoin+OR+tariffs+when:12h&hl=en-US&gl=US&ceid=US:en",
+        "https://news.google.com/rss/search?q=elon+musk+dogecoin+OR+crypto+OR+X+when:12h&hl=en-US&gl=US&ceid=US:en",
+        "https://news.google.com/rss/search?q=memecoin+OR+%22meme+coin%22+when:12h&hl=en-US&gl=US&ceid=US:en",
+        "https://news.google.com/rss/search?q=nvidia+OR+anthropic+stock+when:12h&hl=en-US&gl=US&ceid=US:en",
         "https://www.coindesk.com/arc/outboundfeeds/rss/",
         "https://cointelegraph.com/rss",
     ],
 }
-SYSTEM = (
-    "Je beoordeelt nieuwsitems en posts voor één belegger. Watchlist: Bitcoin (BTC), NVIDIA (NVDA), "
-    "Anthropic (ANT) en memecoins in het algemeen. Geef per item een relevantiescore 0-10 voor de kans dat het "
-    "binnen uren tot dagen de koers van de watchlist of een memecoin merkbaar beweegt. Het moet ergens op slaan: "
-    "een duidelijke, plausibele koppeling aan een asset; geen vergezochte verbanden of clickbait. Posts van Elon Musk "
-    "of Donald Trump over een munt, sector, rente, tarieven, regulering of een watchlist-bedrijf scoren hoog; "
-    "meningen of grappen zonder koppeling laag. Antwoord uitsluitend met JSON: "
-    '[{"id":"...","score":0,"assets":["BTC","NVDA","ANT","MEME:naam"],"richting":"positief|negatief|onzeker",'
-    '"reden":"één zin Nederlands, feit gescheiden van interpretatie","zekerheid":"laag|middel|hoog"}]. '
-    "Baseer je alleen op de aangeleverde tekst en verzin niets."
-)
+SYSTEM = """Je bent een nuchtere markt-analist voor één particuliere belegger. Je krijgt een lijst nieuwsitems en posts (JSON met id, bron, tekst).
+Beoordeel per item of het de koers kan beïnvloeden van deze watchlist:
+- BTC: Bitcoin en de bredere cryptomarkt (ETF-stromen, regulering, security/quantum, grote verkopers of kopers, macro)
+- NVDA: NVIDIA (AI-chipvraag, AI-bestedingen, exportregels, cijfers, concurrentie)
+- ANT: Anthropic (Nasdaq: ANT; AI-sector, OpenAI/Google-concurrentie, compute-deals, indexopname, analistenkoersdoelen, lock-ups)
+- MEME: memecoins in het algemeen (Dogecoin, Shiba Inu, PEPE, Solana-memecoins, TRUMP-coin, nieuwe virale coins)
+
+SCORE per asset, 0 tot 10, voor de kans dat dit binnen uren tot dagen de koers merkbaar beweegt:
+0-2 niet relevant of geen aannemelijke koppeling. 3-4 achtergrond. 5-6 merkbaar, kan 1-3% bewegen. 7-8 belangrijk, kan boven ruwweg 3-5% bewegen. 9-10 zeer groot en marktbewegend (bijv. een regelgevingsbesluit, groot verlies of overname, harde uitspraak van Trump of Musk over een munt).
+De totale "score" is de hoogste asset-score. Vermeld alleen assets met een score van 3 of hoger.
+
+REGELS (belangrijk, het moet ergens op slaan):
+- Er moet een duidelijke, plausibele koppeling zijn tussen het bericht en het asset. Geen vergezochte verbanden.
+- Meningen, voorspellingen van commentatoren, clickbait en herhaald of oud nieuws krijgen maximaal 4.
+- Posts of uitspraken van Elon Musk of Donald Trump scoren hoog (7+) alleen als ze concreet gaan over een munt, sector, rente, tarieven, regulering of een bedrijf op de watchlist. Grappen, politiek zonder marktlink of algemene meningen: maximaal 3.
+- Macro-nieuws (Fed, rente, banen, inflatie, tarieven) raakt BTC en NVDA meestal middelmatig (4-6), tenzij de uitkomst opvallend afwijkt van de verwachting.
+- Een gerucht zonder bevestiging krijgt maximaal 6 en zekerheid "laag".
+- Geef de richting per asset: "positief", "negatief" of "onzeker". Kies "onzeker" als het effect niet duidelijk één kant op gaat.
+- Horizon per asset: "uren", "dagen" of "weken".
+- Baseer je uitsluitend op de aangeleverde tekst. Verzin geen cijfers, koersen of feiten. Ontbreekt er iets, verlaag de score en zet zekerheid op "laag".
+- Scheid feit van interpretatie: de "reden" noemt eerst het feit uit de tekst en dan kort waarom het de koers raakt. Maximaal 25 woorden, Nederlands.
+
+Geef voor ELK aangeleverd item één resultaat terug (ook als de score laag is). Antwoord uitsluitend met een JSON-array, zonder uitleg eromheen:
+[{"id":"...","score":0,"assets":[{"asset":"BTC","impact":0,"richting":"positief|negatief|onzeker","horizon":"uren|dagen|weken"}],"reden":"...","zekerheid":"laag|middel|hoog"}]"""
+
+
 E = os.environ.get
 
 
@@ -168,7 +183,7 @@ def collect_items(st):
     for u in CFG["rss"]:
         try:
             for e in feedparser.parse(u).entries[:25]:
-                items.append({"id": e.get("id") or e.get("link"), "bron": "nieuws", "tekst": (e.get("title", "") + ". " + re.sub("<[^>]+>", "", e.get("summary", "")))[:400], "link": e.get("link", "")})
+                items.append({"id": e.get("id") or e.get("link"), "bron": "nieuws", "titel": e.get("title", "")[:200], "tekst": (e.get("title", "") + ". " + re.sub("<[^>]+>", "", e.get("summary", "")))[:400], "link": e.get("link", "")})
         except Exception as e:
             print("rss fout:", e)
     if E("X_BEARER_TOKEN") and CFG["x_accounts"]:
@@ -180,7 +195,7 @@ def collect_items(st):
                              headers={"Authorization": "Bearer " + E("X_BEARER_TOKEN")}, timeout=15).json()
             users = {u["id"]: u["username"] for u in r.get("includes", {}).get("users", [])}
             for t in r.get("data", []):
-                items.append({"id": "x" + t["id"], "bron": "X", "tekst": f"@{users.get(t['author_id'], '?')}: {t['text']}"[:400],
+                items.append({"id": "x" + t["id"], "bron": "X", "titel": "",  "tekst": f"@{users.get(t['author_id'], '?')}: {t['text']}"[:400],
                               "link": f"https://x.com/i/status/{t['id']}"})
             if r.get("meta", {}).get("newest_id"): st["x_since"] = r["meta"]["newest_id"]
         except Exception as e:
@@ -213,31 +228,75 @@ def llm_score(items):
     return {x["id"]: x for x in json.loads(txt)}
 
 
+ASSETS = ["BTC", "NVDA", "ANT", "MEME"]
+ASSET_KW = {"BTC": ["bitcoin", "btc"], "NVDA": ["nvidia", "nvda"], "ANT": ["anthropic"],
+            "MEME": ["memecoin", "meme coin", "dogecoin", "doge", "shiba", "pepe", "bonk", "trump coin"]}
+KEEP_H = 36
+
+
+def kw_assets(text):
+    t = text.lower()
+    return [a for a, ks in ASSET_KW.items() if any(k in t for k in ks)]
+
+
+def norm_imp(r):
+    imp = {}
+    for a in r.get("assets") or []:
+        try:
+            if isinstance(a, str):
+                name, i, ri, hor = a, r.get("score", 0), r.get("richting"), ""
+            else:
+                name, i, ri, hor = a.get("asset"), a.get("impact", 0), a.get("richting"), a.get("horizon", "")
+            name = str(name or "").upper().split(":")[0].replace("MEMECOINS", "MEME").replace("MEMECOIN", "MEME")
+            if name in ASSETS:
+                val = [max(0, min(10, int(i))), ri if ri in ("positief", "negatief", "onzeker") else "onzeker", hor or ""]
+                if name not in imp or val[0] > imp[name][0]:
+                    imp[name] = val
+        except Exception:
+            continue
+    return imp
+
+
 def judge(st):
+    backfill = "news" not in st           # eerste keer met nieuwslijst: alles ophalen, geen pushmeldingen
+    if backfill:
+        st["news"], st["items"] = [], []
     items = [i for i in collect_items(st) if i["id"] and i["id"] not in st["items"]]
     st["items"] = (st["items"] + [i["id"] for i in items])[-800:]
-    if not st["init"]:            # eerste run: alleen onthouden, geen melding-storm
-        return
+    quiet = backfill or not st["init"]
     for i in items:
         i["kw"] = kw_score(i["tekst"])
+    news = {n["id"]: n for n in st["news"]}
+    for i in items:
+        if i["kw"] >= 2:
+            news[i["id"]] = {"id": i["id"], "t": NOW, "bron": i["bron"], "titel": i.get("titel") or i["tekst"][:140],
+                             "link": i["link"], "kw": i["kw"], "ai": False,
+                             "imp": {a: [min(i["kw"], 6), "onzeker", ""] for a in kw_assets(i["tekst"])}}
     cand = sorted([i for i in items if i["kw"] >= CFG["kw_prefilter"]], key=lambda i: -i["kw"])[:CFG["max_llm_items"]]
-    if not cand:
-        return
     res = None
-    try:
-        res = llm_score([{"id": i["id"], "bron": i["bron"], "tekst": i["tekst"]} for i in cand])
-    except Exception as e:
-        print("AI-beoordeling mislukt, terugval op sleutelwoorden:", e)
+    if cand:
+        try:
+            res = llm_score([{"id": i["id"], "bron": i["bron"], "tekst": i["tekst"]} for i in cand])
+        except Exception as e:
+            print("AI-beoordeling mislukt, terugval op sleutelwoorden:", e)
     for i in cand:
-        if res is not None:
-            r = res.get(i["id"])
-            if r and r.get("score", 0) >= CFG["relevance_min"]:
-                alert(st, "item_" + i["id"], "hoog" if r["score"] >= 9 else "middel",
-                      f"{i['bron']}: {', '.join(r.get('assets', []))} ({r.get('richting')}, score {r['score']})",
-                      f"{r.get('reden', '')} Zekerheid: {r.get('zekerheid', '?')}.\n“{i['tekst'][:160]}”", i["link"])
-        elif i["kw"] >= CFG["relevance_min"]:
+        r = res.get(i["id"]) if res else None
+        if r:
+            imp = norm_imp(r)
+            sc = max([v[0] for v in imp.values()] + [0])
+            n = news.setdefault(i["id"], {"id": i["id"], "t": NOW, "bron": i["bron"], "titel": i.get("titel") or i["tekst"][:140],
+                                          "link": i["link"], "kw": i["kw"]})
+            n.update({"ai": True, "score": sc, "imp": imp, "reden": r.get("reden", ""), "zekerheid": r.get("zekerheid", "")})
+            if sc >= CFG["relevance_min"] and not quiet:
+                names = ", ".join(imp)
+                richt = "/".join(sorted({v[1] for v in imp.values() if v[0] >= CFG["relevance_min"]})) or "onzeker"
+                alert(st, "item_" + i["id"], "hoog" if sc >= 9 else "middel",
+                      f"{names}: {richt} (score {sc}, {i['bron']})",
+                      f"{r.get('reden', '')} Zekerheid: {r.get('zekerheid', '?')}.\n\u201c{i['tekst'][:160]}\u201d", i["link"])
+        elif res is None and i["kw"] >= CFG["relevance_min"] and not quiet:
             alert(st, "item_" + i["id"], "middel", f"{i['bron']}: mogelijk relevant (sleutelwoorden)",
-                  f"“{i['tekst'][:200]}”", i["link"])
+                  f"\u201c{i['tekst'][:200]}\u201d", i["link"])
+    st["news"] = sorted([n for n in news.values() if NOW - n["t"] < KEEP_H * 3600], key=lambda n: -n["t"])[:80]
 
 
 def main():
@@ -251,6 +310,7 @@ def main():
     st["init"] = True
     st["seen"] = {k: v for k, v in st["seen"].items() if NOW - v < 86400 * 3}
     out["log"] = st["log"]
+    out["news"] = st.get("news", [])
     DATA_F.parent.mkdir(exist_ok=True)
     DATA_F.write_text(json.dumps(out, ensure_ascii=False))
     STATE_F.write_text(json.dumps(st, ensure_ascii=False))
