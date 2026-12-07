@@ -19,7 +19,7 @@ def mark(src, state, msg=""):
 CFG = {
     "stocks": ["NVDA", "ANT"],
     "bench": "QQQ",              # Nasdaq-100-ETF als maatstaf voor het aandelenklimaat
-    "sec_ua": "markt-monitor persoonlijk gebruik (zet hier je e-mailadres)",   # de SEC vraagt om een contactadres in de User-Agent
+    "sec_ua": "markt-monitor persoonlijk gebruik (daveyallen9@gmail.com)",   # de SEC vraagt om een contactadres in de User-Agent
     "sec_forms": ("8-K", "10-Q", "10-K", "S-1", "424B", "SC 13", "6-K"),
     "majors": {"DOGE": "dogecoin", "SHIB": "shiba-inu", "PEPE": "pepe", "BONK": "bonk", "WIF": "dogwifcoin", "TRUMP": "official-trump"},
     "names": {"BTC": "Bitcoin", "NVDA": "NVIDIA", "ANT": "Anthropic", "MEME": "Memecoins", "DOGE": "Dogecoin", "SHIB": "Shiba Inu",
