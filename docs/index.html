@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Marktradar</title>
+<style>
+:root{--bg:#eef0f3;--card:#fff;--ink:#18212b;--mut:#5f6b7a;--line:#dde1e7;--hot:#c2410c;--mid:#a16207;--low:#0b6e8a;--up:#0f7b4a;--dn:#c0392b;color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root{--bg:#10151b;--card:#18202a;--ink:#e9edf2;--mut:#93a0b0;--line:#27313d;--hot:#ff8a5c;--mid:#e5b44a;--low:#5cc2e0;--up:#44d196;--dn:#ff7b6e;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:26px 0 8px}
+.mut{color:var(--mut);font-size:13px}
+.watch{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.w{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.w b{display:block;font-size:13px;color:var(--mut)}.w span{font-size:17px;font-weight:700}.w i{display:block;font-style:normal;font-size:13px}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.tl{border-left:2px solid var(--line);margin-left:46px}
+.ev{position:relative;padding:2px 0 14px 16px}
+.ev time{position:absolute;left:-50px;top:2px;width:40px;text-align:right;font-size:12px;color:var(--mut)}
+.ev::before{content:"";position:absolute;left:-6px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--low)}
+.ev.hoog::before{background:var(--hot)}.ev.middel::before{background:var(--mid)}
+.ev b{display:block}.ev p{margin:2px 0;color:var(--mut);white-space:pre-line}
+a{color:var(--low)}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+td,th{padding:8px 9px;text-align:right;border-bottom:1px solid var(--line)}th{font-weight:600;color:var(--mut);font-size:12px}
+td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}
+.fl{display:block;font-size:11px;color:var(--hot);text-align:left}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body><main>
+<h1>Marktradar</h1><div class="mut" id="up">Laden…</div>
+<div class="watch" id="watch"></div>
+<h2>Meldingen</h2><div class="tl" id="log"></div>
+<h2>Memecoin-radar</h2>
+<div class="mut" style="margin-bottom:8px">Coins met de sterkste uurbeweging die de basisfilters nog niet hoeven te halen. Hoge pieken gaan vaak gepaard met scams en pump-and-dumps.</div>
+<div class="scroll"><table id="memes"></table></div>
+<h2>Trending (CoinGecko)</h2><div id="tr" class="mut"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const pct=v=>v==null?"–":(v>0?"+":"")+Number(v).toFixed(1)+"%";
+const money=v=>v==null?"–":"$"+Math.round(v).toLocaleString("nl-NL");
+async function load(){
+ try{
+  const d=await (await fetch("data.json?"+Date.now())).json();
+  const mins=Math.round((Date.now()/1000-d.updated)/60);
+  $("up").textContent="Bijgewerkt "+(mins<1?"zojuist":mins+" min geleden");
+  const w=$("watch");w.replaceChildren();
+  Object.entries(d.watch).forEach(([k,v])=>{const c=el("div","w");const ch=v.ch1h!=null?v.ch1h:v.ch24h;
+   c.append(el("b",null,k+(v.ch1h!=null?" · 1u":" · dag")),el("span",null,"$"+Number(v.price).toLocaleString("nl-NL",{maximumFractionDigits:2})),el("i",ch>=0?"up":"dn",pct(ch)));w.append(c)});
+  const log=$("log");log.replaceChildren();
+  if(!d.log.length)log.append(el("div","mut","Nog geen meldingen."));
+  d.log.forEach(a=>{const e=el("div","ev "+a.level);const t=new Date(a.t*1000);
+   e.append(el("time",null,t.toLocaleTimeString("nl-NL",{hour:"2-digit",minute:"2-digit"})),el("b",null,a.title),el("p",null,a.body));
+   if(a.link&&a.link.startsWith("https://")){const l=el("a",null,"Bron openen");l.href=a.link;l.rel="noopener";e.append(l)}
+   log.append(e)});
+  const m=$("memes");m.replaceChildren();
+  const hr=el("tr");["Coin","1u","24u","Vol 1u","Liq."].forEach(x=>hr.append(el("th",null,x)));m.append(hr);
+  d.memes.forEach(r=>{const tr=el("tr");const c=el("td",null,r.sym+" · "+r.chain);r.flags.forEach(f=>c.append(el("span","fl",f)));
+   tr.append(c,el("td",(r.h1||0)>=0?"up":"dn",pct(r.h1)),el("td",null,pct(r.h24)),el("td",null,money(r.vol1h)),el("td",null,money(r.liq)));m.append(tr)});
+  $("tr").textContent=(d.trending||[]).map(x=>x.sym).join(" · ")||"–";
+ }catch(e){$("up").textContent="Nog geen data. Draai de workflow eenmaal handmatig."}
+}
+load();setInterval(load,60000);
+</script>
+</body></html>
